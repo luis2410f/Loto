@@ -1,0 +1,143 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loto del Pueblo</title><style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--f:#ffe600;--c:#fff;--t:#1a0033;--a:#c4005f;--s:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--f:#2a004f;--c:#45107a;--t:#fff;--a:#ffe600;--s:#2a004f;color-scheme:dark}}
+:root[data-theme="dark"]{--f:#2a004f;--c:#45107a;--t:#fff;--a:#ffe600;--s:#2a004f;color-scheme:dark}
+*{box-sizing:inherit}
+body{margin:0;background:var(--f);color:var(--t);font:16px system-ui,sans-serif}
+main{max-width:420px;margin:auto;padding:16px}
+h1,h2{margin:12px 0 8px}
+h1{margin:0}
+#logo{display:block;margin:0;border:0}
+#num{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+button,input{font:inherit;border:1px solid var(--a);border-radius:8px;padding:12px;background:var(--c);color:var(--t)}
+button[aria-pressed=true],.p{background:var(--a);color:var(--s);font-weight:700}
+.w{width:100%;margin-top:8px}
+canvas{width:100%;margin-top:12px;border:1px solid var(--a)}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1><canvas id="logo" width="600" height="250" aria-label="Loto del Pueblo"></canvas></h1>
+<p id="estado" role="status">Cargando…</p>
+<section id="entrar" hidden><input id="correo" class="w" type="email" placeholder="Correo"><input id="clave" class="w" type="password" placeholder="Clave"><button id="ok" class="w p">Entrar</button></section>
+<section id="app" hidden>
+<input id="nombre" class="w" placeholder="Nombre del cliente (opcional)" maxlength="30">
+<p id="sel"></p><div id="num"></div>
+<button id="agregar" class="w">➕ Agregar jugada</button><div id="jugadas"></div>
+<button id="crear" class="w p">Crear ticket</button>
+<canvas id="tk" width="600" height="600" hidden></canvas>
+<button id="bajar" class="w" hidden>Guardar imagen para imprimir</button>
+<h2>Comprobar un ticket</h2><input id="cod" class="w" placeholder="Código del ticket" autocapitalize="characters">
+<button id="ver" class="w">Comprobar</button><p id="res" role="status"></p>
+<button id="usar" class="w" hidden>Marcar como usado</button>
+<button id="salir" class="w">Salir</button></section></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyBHM4USp9kTHhwglQSePI6EOU4cyHcRzbM",authDomain:"loto-del-pueblo-21813.firebaseapp.com",projectId:"loto-del-pueblo-21813",appId:"1:693889235495:web:bf0ab8857e04ee37eaac02"});
+const $=id=>document.getElementById(id), auth=firebase.auth(), db=firebase.firestore();
+const elegidos=new Set(), jugadas=[]; let yo, codigo, revisado;
+const lista=()=>[...elegidos].sort((a,b)=>a-b);
+function limpiar(){elegidos.clear();document.querySelectorAll("#num button").forEach(b=>b.setAttribute("aria-pressed","false"));}
+function pintar(){
+ $("sel").textContent=elegidos.size?"Elegidos: "+lista().join(" - "):"Toca los números";
+ $("agregar").disabled=!elegidos.size||jugadas.length>=20;
+ $("crear").disabled=!(elegidos.size||jugadas.length);
+ $("jugadas").replaceChildren(...jugadas.map((j,i)=>{const b=document.createElement("button");b.className="w";b.textContent="Jugada "+(i+1)+": "+j.n.join(" - ")+"  ✖";b.onclick=()=>{jugadas.splice(i,1);pintar()};return b;}));
+}
+for(let n=0;n<=25;n++){const b=document.createElement("button");b.textContent=n;b.setAttribute("aria-pressed","false");b.onclick=()=>{elegidos.has(n)?elegidos.delete(n):elegidos.add(n);b.setAttribute("aria-pressed",elegidos.has(n));pintar()};$("num").append(b);}
+$("agregar").onclick=()=>{jugadas.push({n:lista()});limpiar();pintar()};
+function logo(x) {
+  x.save(); x.textAlign = "center"; x.textBaseline = "middle"; x.lineJoin = "round";
+  const fondo = x.createRadialGradient(150, 115, 10, 300, 125, 380);
+  fondo.addColorStop(0, "#2fd45a"); fondo.addColorStop(1, "#00391f");
+  x.fillStyle = fondo; x.fillRect(0, 0, 600, 250);
+  x.save(); x.beginPath(); x.rect(0, 0, 600, 250); x.clip();
+  x.fillStyle = "rgba(255,255,255,.1)";
+  for (let i = 0; i < 18; i++) {
+    const a = i * Math.PI / 9;
+    x.beginPath(); x.moveTo(140, 110);
+    x.lineTo(140 + 700 * Math.cos(a), 110 + 700 * Math.sin(a));
+    x.lineTo(140 + 700 * Math.cos(a + .17), 110 + 700 * Math.sin(a + .17)); x.fill();
+  }
+  x.restore();
+  const oro = x.createLinearGradient(0, 40, 0, 200);
+  oro.addColorStop(0, "#fff8a8"); oro.addColorStop(.5, "#ffd000"); oro.addColorStop(1, "#d98200");
+  x.lineCap = "round"; x.strokeStyle = oro; x.lineWidth = 12;
+  x.beginPath(); x.moveTo(140, 130); x.quadraticCurveTo(140, 200, 180, 222); x.stroke();
+  for (let i = 0; i < 4; i++) {
+    x.save(); x.translate(140, 115); x.rotate(Math.PI / 4 + i * Math.PI / 2);
+    x.beginPath(); x.moveTo(0, 0);
+    x.bezierCurveTo(-85, -35, -55, -118, 0, -76);
+    x.bezierCurveTo(55, -118, 85, -35, 0, 0);
+    const hoja = x.createLinearGradient(0, -100, 0, 0);
+    hoja.addColorStop(0, "#c6ff4d"); hoja.addColorStop(1, "#008a2e");
+    x.fillStyle = hoja; x.fill(); x.strokeStyle = oro; x.lineWidth = 6; x.stroke();
+    x.strokeStyle = "rgba(255,255,255,.6)"; x.lineWidth = 3;
+    x.beginPath(); x.moveTo(0, -12); x.lineTo(0, -60); x.stroke();
+    x.restore();
+  }
+  const letras = (t, cx, cy, tam, relleno) => {
+    x.font = "italic 900 " + tam + "px 'Arial Black', sans-serif";
+    x.strokeStyle = "#00220f"; x.lineWidth = 14;
+    x.strokeText(t, cx + 4, cy + 6, 310); x.strokeText(t, cx, cy, 310);
+    x.fillStyle = relleno; x.fillText(t, cx, cy, 310);
+  };
+  letras("LOTO", 418, 92, 100, oro);
+  x.fillStyle = "#d5006d"; x.fillRect(252, 154, 332, 56);
+  x.strokeStyle = oro; x.lineWidth = 5; x.strokeRect(252, 154, 332, 56);
+  letras("DEL PUEBLO", 418, 183, 40, "#fff");
+  x.fillStyle = "#fff";
+  [[40,40,14],[255,35,10],[560,35,16],[50,205,10],[230,215,8]].forEach(([cx, cy, r]) => {
+    x.beginPath(); x.moveTo(cx, cy - r);
+    [[cx + r, cy], [cx, cy + r], [cx - r, cy], [cx, cy - r]].forEach(([px, py]) => x.quadraticCurveTo(cx, cy, px, py));
+    x.fill();
+  });
+  x.strokeStyle = oro; x.lineWidth = 10; x.strokeRect(5, 5, 590, 240);
+  x.restore();
+}
+logo($("logo").getContext("2d"));
+function dibujar(t){
+ const c=$("tk"),x=c.getContext("2d"),filas=[];
+ t.jugadas.forEach((j,k)=>{for(let i=0;i<j.n.length;i+=7)filas.push((i?"":(k+1)+") ")+j.n.slice(i,i+7).join(" - "))});
+ const barra=document.createElement("canvas");JsBarcode(barra,codigo,{format:"CODE128",width:3,height:100,fontSize:28});
+ c.height=545+filas.length*55;x.fillStyle="#fff";x.fillRect(0,0,600,c.height);logo(x);x.textAlign="center";x.fillStyle="#000";
+ x.font="24px sans-serif";x.fillText(t.fecha,300,280);x.fillText(t.nombre,300,315);x.fillText("Vendedor: "+yo.nombre,300,350);
+ x.font="bold 40px sans-serif";filas.forEach((f,i)=>x.fillText(f,300,410+i*55));
+ x.drawImage(barra,(600-barra.width)/2,385+filas.length*55);c.hidden=false;$("bajar").hidden=false;
+}
+$("crear").onclick=async()=>{
+ $("crear").disabled=true;const abc="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+ const nuevo=[...crypto.getRandomValues(new Uint8Array(8))].map(v=>abc[v%32]).join("");
+ const t={jugadas:elegidos.size?[...jugadas,{n:lista()}]:[...jugadas],nombre:$("nombre").value.trim(),fecha:new Date().toLocaleString("es"),vendedor:yo.correo,usado:false,creado:firebase.firestore.FieldValue.serverTimestamp()};
+ $("estado").textContent="Guardando… (necesitas internet)";
+ try{await db.doc("tickets/"+nuevo).set(t);codigo=nuevo;dibujar(t);jugadas.length=0;limpiar();$("nombre").value="";$("estado").textContent="Ticket guardado.";}
+ catch(e){$("estado").textContent="No se pudo guardar el ticket.";}
+ pintar();
+};
+$("bajar").onclick=()=>{const a=document.createElement("a");a.href=$("tk").toDataURL();a.download="ticket-"+codigo+".png";a.click()};
+$("cod").oninput=()=>{$("usar").hidden=true;$("res").textContent=""};
+$("ver").onclick=async()=>{
+ const c=$("cod").value.trim().toUpperCase();$("usar").hidden=true;
+ if(!/^[A-Z0-9]{8}$/.test(c)){$("res").textContent="El código tiene 8 letras y números.";return}
+ try{const s=await db.doc("tickets/"+c).get({source:"server"});
+  if(!s.exists){$("res").textContent="❌ Ese ticket no existe.";return}
+  const t=s.data();revisado=c;
+  $("res").textContent=(t.usado?"⚠️ Ya fue usado. ":"✅ Válido. ")+t.jugadas.map((j,i)=>"Jugada "+(i+1)+": "+j.n.join(" - ")).join("; ")+". "+t.nombre+" "+t.fecha+". Vendedor: "+t.vendedor;
+  $("usar").hidden=t.usado||!yo.admin;
+ }catch(e){$("res").textContent="No se pudo comprobar. Revisa el internet."}
+};
+$("usar").onclick=async()=>{try{await db.doc("tickets/"+revisado).update({usado:true});$("usar").hidden=true;$("res").textContent="Marcado como usado."}catch(e){$("res").textContent="No se pudo marcar."}};
+$("ok").onclick=()=>auth.signInWithEmailAndPassword($("correo").value.trim(),$("clave").value).catch(()=>$("estado").textContent="No se pudo entrar. Revisa correo, clave e internet.");
+$("salir").onclick=()=>auth.signOut().then(()=>location.reload());
+auth.onAuthStateChanged(async u=>{
+ $("entrar").hidden=!!u;$("app").hidden=true;$("estado").textContent=u?"Cargando…":"Entra con tu correo y clave.";
+ if(!u)return;
+ try{const s=await db.doc("vendedores/"+u.email).get();if(!s.exists)throw 0;
+  yo={correo:u.email,nombre:s.data().nombre||u.email,admin:s.data().admin===true};
+  $("app").hidden=false;$("estado").textContent="Hola, "+yo.nombre;pintar();
+ }catch(e){$("estado").textContent="Este usuario no está autorizado.";auth.signOut()}
+});
+</script></body></html>
