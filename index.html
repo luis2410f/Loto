@@ -42,6 +42,13 @@ canvas{width:100%;margin-top:12px;border:1px solid var(--a)}
 <button id="crear" class="w p" disabled>Crear ticket</button>
 <canvas id="tk" width="600" height="600" hidden></canvas>
 <button id="bajar" class="w" hidden>Guardar imagen para imprimir</button>
+<h2>🎟️ Tómbola</h2>
+<input id="tel" class="w" type="tel" placeholder="Número de teléfono" maxlength="20" autocomplete="off">
+<input id="veces" class="w" type="number" min="1" max="50" value="1" aria-label="Veces que participa">
+<button id="boletos" class="w p">Crear boletos</button>
+<p id="aviso" role="status"></p>
+<canvas id="tom" width="600" height="160" hidden></canvas>
+<button id="bajarTom" class="w" hidden>Guardar boletos para imprimir</button>
 <h2>Comprobar un ticket</h2>
 <input id="cod" class="w" placeholder="Código del ticket" autocapitalize="characters" autocomplete="off">
 <button id="ver" class="w" disabled>Comprobar</button>
@@ -181,6 +188,29 @@ $("crear").onclick = async () => {
 $("bajar").onclick = () => {
   const l = document.createElement("a");
   l.download = "ticket-" + codigo + ".png"; l.href = $("tk").toDataURL("image/png"); l.click();
+};
+$("tel").oninput = $("veces").oninput = () => { $("tom").hidden = $("bajarTom").hidden = true; $("aviso").textContent = ""; };
+$("boletos").onclick = () => {
+  const tel = $("tel").value.trim(), n = Number($("veces").value);
+  $("tom").hidden = $("bajarTom").hidden = true;
+  if (tel.replace(/\D/g, "").length < 7) { $("aviso").textContent = "Escribe un teléfono válido."; return; }
+  if (!Number.isInteger(n) || n < 1 || n > 50) { $("aviso").textContent = "Pon de 1 a 50 veces."; return; }
+  const c = $("tom"), x = c.getContext("2d");
+  c.height = Math.ceil(n / 2) * 160;
+  x.fillStyle = "#fff"; x.fillRect(0, 0, 600, c.height);
+  x.textAlign = "center"; x.fillStyle = x.strokeStyle = "#000"; x.setLineDash([8, 6]);
+  for (let i = 0; i < n; i++) {
+    const px = (i % 2) * 300, py = Math.floor(i / 2) * 160;
+    x.strokeRect(px, py, 300, 160);
+    x.font = "22px sans-serif"; x.fillText("Loto del Pueblo · Tómbola", px + 150, py + 45, 280);
+    x.font = "bold 38px sans-serif"; x.fillText(tel, px + 150, py + 105, 280);
+  }
+  c.hidden = $("bajarTom").hidden = false;
+  $("aviso").textContent = n + (n === 1 ? " boleto" : " boletos") + " para " + tel;
+};
+$("bajarTom").onclick = () => {
+  const l = document.createElement("a");
+  l.download = "tombola-" + $("tel").value.replace(/\D/g, "") + ".png"; l.href = $("tom").toDataURL("image/png"); l.click();
 };
 $("cod").oninput = () => { $("usar").hidden = true; $("res").textContent = ""; };
 $("ver").onclick = async () => {
