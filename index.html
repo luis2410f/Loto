@@ -1,6 +1,11 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loto del Pueblo</title><style>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loto del Pueblo</title>
+<meta name="claude:search" content="Loto del Pueblo: app de colores vivos para anotar los números del 0 al 25 que pide cada persona, crear un ticket con código de barras, guardarlo como imagen para imprimir y comprobar después si es auténtico.">
+<style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--f:#ffe600;--c:#fff;--t:#1a0033;--a:#c4005f;--s:#fff;color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--f:#2a004f;--c:#45107a;--t:#fff;--a:#ffe600;--s:#2a004f;color-scheme:dark}}
 :root[data-theme="dark"]{--f:#2a004f;--c:#45107a;--t:#fff;--a:#ffe600;--s:#2a004f;color-scheme:dark}
@@ -16,39 +21,81 @@ button[aria-pressed=true],.p{background:var(--a);color:var(--s);font-weight:700}
 .w{width:100%;margin-top:8px}
 canvas{width:100%;margin-top:12px;border:1px solid var(--a)}
 [hidden]{display:none!important}
-</style></head><body><main>
-<h1><canvas id="logo" width="600" height="250" aria-label="Loto del Pueblo"></canvas></h1>
+</style>
+</head>
+<body>
+<main>
+<h1><canvas id="logo" width="600" height="250" role="img" aria-label="Loto del Pueblo"></canvas></h1>
 <p id="estado" role="status">Cargando…</p>
-<section id="entrar" hidden><input id="correo" class="w" type="email" placeholder="Correo"><input id="clave" class="w" type="password" placeholder="Clave"><button id="ok" class="w p">Entrar</button></section>
-<section id="app" hidden>
+<div id="login" hidden>
+<input id="correo" class="w" type="email" placeholder="Correo" autocomplete="username">
+<input id="clave" class="w" type="password" placeholder="Contraseña" autocomplete="current-password">
+<button id="entrar" class="w p">Entrar</button>
+</div>
+<div id="app" hidden>
+<button id="salir" class="w">Cerrar sesión</button>
 <input id="nombre" class="w" placeholder="Nombre del cliente (opcional)" maxlength="30">
-<p id="sel"></p><div id="num"></div>
-<button id="agregar" class="w">➕ Agregar jugada</button><div id="jugadas"></div>
-<button id="crear" class="w p">Crear ticket</button>
+<p id="sel">Toca los números</p>
+<div id="num"></div>
+<button id="agregar" class="w" disabled>➕ Agregar jugada</button>
+<div id="jugadas"></div>
+<button id="crear" class="w p" disabled>Crear ticket</button>
 <canvas id="tk" width="600" height="600" hidden></canvas>
 <button id="bajar" class="w" hidden>Guardar imagen para imprimir</button>
-<h2>Comprobar un ticket</h2><input id="cod" class="w" placeholder="Código del ticket" autocapitalize="characters">
-<button id="ver" class="w">Comprobar</button><p id="res" role="status"></p>
+<h2>Comprobar un ticket</h2>
+<input id="cod" class="w" placeholder="Código del ticket" autocapitalize="characters" autocomplete="off">
+<button id="ver" class="w" disabled>Comprobar</button>
+<p id="res" role="status"></p>
 <button id="usar" class="w" hidden>Marcar como usado</button>
-<button id="salir" class="w">Salir</button></section></main>
+</div>
+</main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
-firebase.initializeApp({apiKey:"AIzaSyBHM4USp9kTHhwglQSePI6EOU4cyHcRzbM",authDomain:"loto-del-pueblo-21813.firebaseapp.com",projectId:"loto-del-pueblo-21813",appId:"1:693889235495:web:bf0ab8857e04ee37eaac02"});
-const $=id=>document.getElementById(id), auth=firebase.auth(), db=firebase.firestore();
-const elegidos=new Set(), jugadas=[]; let yo, codigo, revisado;
-const lista=()=>[...elegidos].sort((a,b)=>a-b);
-function limpiar(){elegidos.clear();document.querySelectorAll("#num button").forEach(b=>b.setAttribute("aria-pressed","false"));}
-function pintar(){
- $("sel").textContent=elegidos.size?"Elegidos: "+lista().join(" - "):"Toca los números";
- $("agregar").disabled=!elegidos.size||jugadas.length>=20;
- $("crear").disabled=!(elegidos.size||jugadas.length);
- $("jugadas").replaceChildren(...jugadas.map((j,i)=>{const b=document.createElement("button");b.className="w";b.textContent="Jugada "+(i+1)+": "+j.n.join(" - ")+"  ✖";b.onclick=()=>{jugadas.splice(i,1);pintar()};return b;}));
+const $ = id => document.getElementById(id);
+const elegidos = new Set();
+firebase.initializeApp({
+  apiKey: "AIzaSyBHM4USp9kTHhwglQSePI6EOU4cyHcRzbM",
+  authDomain: "loto-del-pueblo-21813.firebaseapp.com",
+  projectId: "loto-del-pueblo-21813",
+  storageBucket: "loto-del-pueblo-21813.firebasestorage.app",
+  messagingSenderId: "693889235495",
+  appId: "1:693889235495:web:bf0ab8857e04ee37eaac02"
+});
+const ADMIN = "luis2410f@gmail.com";
+const auth = firebase.auth(), db = firebase.firestore();
+let codigo, revisado;
+const jugadas = [];
+const texto = t => (t.jugadas || [{ n: t.numeros }]).map((j, i) => "Jugada " + (i + 1) + ": " + j.n.join(" - "));
+function limpiar() {
+  elegidos.clear();
+  document.querySelectorAll("#num button").forEach(b => b.setAttribute("aria-pressed", "false"));
 }
-for(let n=0;n<=25;n++){const b=document.createElement("button");b.textContent=n;b.setAttribute("aria-pressed","false");b.onclick=()=>{elegidos.has(n)?elegidos.delete(n):elegidos.add(n);b.setAttribute("aria-pressed",elegidos.has(n));pintar()};$("num").append(b);}
-$("agregar").onclick=()=>{jugadas.push({n:lista()});limpiar();pintar()};
+const lista = () => [...elegidos].sort((a, b) => a - b);
+function pintar() {
+  $("sel").textContent = elegidos.size ? "Elegidos: " + lista().join(" - ") : "Toca los números";
+  $("agregar").disabled = !elegidos.size || jugadas.length >= 20;
+  $("crear").disabled = !db || !(elegidos.size || jugadas.length);
+  $("jugadas").replaceChildren(...jugadas.map((j, i) => {
+    const b = document.createElement("button");
+    b.className = "w"; b.textContent = "Jugada " + (i + 1) + ": " + j.n.join(" - ") + "  ✖";
+    b.setAttribute("aria-label", "Quitar jugada " + (i + 1));
+    b.onclick = () => { jugadas.splice(i, 1); pintar(); };
+    return b;
+  }));
+}
+$("agregar").onclick = () => { jugadas.push({ n: lista() }); limpiar(); pintar(); };
+for (let n = 0; n <= 25; n++) {
+  const b = document.createElement("button");
+  b.textContent = n; b.setAttribute("aria-pressed", "false");
+  b.onclick = () => {
+    elegidos.has(n) ? elegidos.delete(n) : elegidos.add(n);
+    b.setAttribute("aria-pressed", elegidos.has(n)); pintar();
+  };
+  $("num").append(b);
+}
 function logo(x) {
   x.save(); x.textAlign = "center"; x.textBaseline = "middle"; x.lineJoin = "round";
   const fondo = x.createRadialGradient(150, 115, 10, 300, 125, 380);
@@ -99,45 +146,72 @@ function logo(x) {
   x.restore();
 }
 logo($("logo").getContext("2d"));
-function dibujar(t){
- const c=$("tk"),x=c.getContext("2d"),filas=[];
- t.jugadas.forEach((j,k)=>{for(let i=0;i<j.n.length;i+=7)filas.push((i?"":(k+1)+") ")+j.n.slice(i,i+7).join(" - "))});
- const barra=document.createElement("canvas");JsBarcode(barra,codigo,{format:"CODE128",width:3,height:100,fontSize:28});
- c.height=545+filas.length*55;x.fillStyle="#fff";x.fillRect(0,0,600,c.height);logo(x);x.textAlign="center";x.fillStyle="#000";
- x.font="24px sans-serif";x.fillText(t.fecha,300,280);x.fillText(t.nombre,300,315);x.fillText("Vendedor: "+yo.nombre,300,350);
- x.font="bold 40px sans-serif";filas.forEach((f,i)=>x.fillText(f,300,410+i*55));
- x.drawImage(barra,(600-barra.width)/2,385+filas.length*55);c.hidden=false;$("bajar").hidden=false;
+function dibujar(t) {
+  const c = $("tk"), x = c.getContext("2d"), filas = [];
+  t.jugadas.forEach((j, k) => {
+    for (let i = 0; i < j.n.length; i += 7) filas.push((i ? "" : (k + 1) + ") ") + j.n.slice(i, i + 7).join(" - "));
+  });
+  const barra = document.createElement("canvas");
+  JsBarcode(barra, codigo, { format: "CODE128", width: 3, height: 100, fontSize: 28 });
+  c.height = 510 + filas.length * 55;
+  x.fillStyle = "#fff"; x.fillRect(0, 0, 600, c.height);
+  logo(x); x.translate(0, 180); x.textAlign = "center";
+  x.fillStyle = "#000";
+  x.font = "24px sans-serif"; x.fillText(t.fecha, 300, 100);
+  x.fillText(t.nombre, 300, 135);
+  x.font = "bold 40px sans-serif";
+  filas.forEach((f, i) => x.fillText(f, 300, 195 + i * 55));
+  x.drawImage(barra, (600 - barra.width) / 2, 170 + filas.length * 55);
+  c.hidden = false; $("bajar").hidden = false;
 }
-$("crear").onclick=async()=>{
- $("crear").disabled=true;const abc="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
- const nuevo=[...crypto.getRandomValues(new Uint8Array(8))].map(v=>abc[v%32]).join("");
- const t={jugadas:elegidos.size?[...jugadas,{n:lista()}]:[...jugadas],nombre:$("nombre").value.trim(),fecha:new Date().toLocaleString("es"),vendedor:yo.correo,usado:false,creado:firebase.firestore.FieldValue.serverTimestamp()};
- $("estado").textContent="Guardando… (necesitas internet)";
- try{await db.doc("tickets/"+nuevo).set(t);codigo=nuevo;dibujar(t);jugadas.length=0;limpiar();$("nombre").value="";$("estado").textContent="Ticket guardado.";}
- catch(e){$("estado").textContent="No se pudo guardar el ticket.";}
- pintar();
+$("crear").onclick = async () => {
+  $("crear").disabled = true;
+  const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const nuevo = [...crypto.getRandomValues(new Uint8Array(8))].map(v => letras[v % 32]).join("");
+  const todas = elegidos.size ? [...jugadas, { n: lista() }] : [...jugadas];
+  const t = { jugadas: todas, nombre: $("nombre").value.trim(), fecha: new Date().toLocaleString("es"), usado: false, vendedorId: auth.currentUser.uid };
+  try {
+    await db.doc("tickets/" + nuevo).set(t);
+    codigo = nuevo; dibujar(t);
+    limpiar(); jugadas.length = 0; $("nombre").value = "";
+    $("estado").textContent = "Ticket guardado.";
+  } catch (e) { $("estado").textContent = "No se pudo guardar. Revisa el internet o si tu usuario está autorizado."; }
+  pintar();
 };
-$("bajar").onclick=()=>{const a=document.createElement("a");a.href=$("tk").toDataURL();a.download="ticket-"+codigo+".png";a.click()};
-$("cod").oninput=()=>{$("usar").hidden=true;$("res").textContent=""};
-$("ver").onclick=async()=>{
- const c=$("cod").value.trim().toUpperCase();$("usar").hidden=true;
- if(!/^[A-Z0-9]{8}$/.test(c)){$("res").textContent="El código tiene 8 letras y números.";return}
- try{const s=await db.doc("tickets/"+c).get({source:"server"});
-  if(!s.exists){$("res").textContent="❌ Ese ticket no existe.";return}
-  const t=s.data();revisado=c;
-  $("res").textContent=(t.usado?"⚠️ Ya fue usado. ":"✅ Válido. ")+t.jugadas.map((j,i)=>"Jugada "+(i+1)+": "+j.n.join(" - ")).join("; ")+". "+t.nombre+" "+t.fecha+". Vendedor: "+t.vendedor;
-  $("usar").hidden=t.usado||!yo.admin;
- }catch(e){$("res").textContent="No se pudo comprobar. Revisa el internet."}
+$("bajar").onclick = () => {
+  const l = document.createElement("a");
+  l.download = "ticket-" + codigo + ".png"; l.href = $("tk").toDataURL("image/png"); l.click();
 };
-$("usar").onclick=async()=>{try{await db.doc("tickets/"+revisado).update({usado:true});$("usar").hidden=true;$("res").textContent="Marcado como usado."}catch(e){$("res").textContent="No se pudo marcar."}};
-$("ok").onclick=()=>auth.signInWithEmailAndPassword($("correo").value.trim(),$("clave").value).catch(()=>$("estado").textContent="No se pudo entrar. Revisa correo, clave e internet.");
-$("salir").onclick=()=>auth.signOut().then(()=>location.reload());
-auth.onAuthStateChanged(async u=>{
- $("entrar").hidden=!!u;$("app").hidden=true;$("estado").textContent=u?"Cargando…":"Entra con tu correo y clave.";
- if(!u)return;
- try{const s=await db.doc("vendedores/"+u.email).get();if(!s.exists)throw 0;
-  yo={correo:u.email,nombre:s.data().nombre||u.email,admin:s.data().admin===true};
-  $("app").hidden=false;$("estado").textContent="Hola, "+yo.nombre;pintar();
- }catch(e){$("estado").textContent="Este usuario no está autorizado.";auth.signOut()}
+$("cod").oninput = () => { $("usar").hidden = true; $("res").textContent = ""; };
+$("ver").onclick = async () => {
+  const c = $("cod").value.trim().toUpperCase();
+  $("usar").hidden = true;
+  if (!/^[A-Z0-9]{8}$/.test(c)) { $("res").textContent = "El código tiene 8 letras y números."; return; }
+  try {
+    const s = await db.doc("tickets/" + c).get();
+    if (!s.exists) { $("res").textContent = "❌ Ese ticket no existe."; return; }
+    const t = s.data(); revisado = c;
+    $("res").textContent = (t.usado ? "⚠️ Ya fue usado. " : "✅ Válido. ") + texto(t).join("; ") + ". " + t.nombre + " " + t.fecha;
+    $("usar").hidden = t.usado || auth.currentUser.email !== ADMIN;
+  } catch (e) { $("res").textContent = "No se encontró entre tus tickets, o no hay internet."; }
+};
+$("usar").onclick = async () => {
+  try {
+    await db.doc("tickets/" + revisado).update({ usado: true });
+    $("usar").hidden = true; $("res").textContent = "Marcado como usado.";
+  } catch (e) { $("res").textContent = "No se pudo marcar. Inténtalo otra vez."; }
+};
+$("entrar").onclick = async () => {
+  $("estado").textContent = "Entrando…";
+  try { await auth.signInWithEmailAndPassword($("correo").value.trim(), $("clave").value); $("clave").value = ""; }
+  catch (e) { $("estado").textContent = "Correo o contraseña incorrectos, o no hay internet."; }
+};
+$("salir").onclick = () => auth.signOut().then(() => location.reload());
+auth.onAuthStateChanged(u => {
+  $("login").hidden = !!u; $("app").hidden = !u;
+  $("estado").textContent = u ? "Listo para anotar: " + u.email : "Inicia sesión";
+  $("ver").disabled = !u; pintar();
 });
-</script></body></html>
+</script>
+</body>
+</html>
